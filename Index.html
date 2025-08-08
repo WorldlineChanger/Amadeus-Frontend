@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cursed+Timer+ULiL&display=swap" rel="stylesheet">
+<title>Amadeus — System Terminal v2.9 (Definitive)</title>
+<meta name="description" content="Amadeus OS v2.9 | Worldline Monitor | AI Core: KURISU MAKISE | El Psy Kongroo.">
+<style>
+  /* ==========================================================================
+     ==  AMADEUS SYSTEM TERMINAL ::  V2.9 (DEFINITIVE BUILD)  ::  EL PSY KONGROO
+     ========================================================================== */
+  :root {
+    --bg-main: #06080e; --fg-main: #eef2ff; --fg-muted: #94a3b8;
+    --cyan: #00f6ff; --magenta: #ff2aab; --lime: #a6ff4d; --orange: #ff8a18;
+    --blue-log: #66ccff;
+    --glass-bg: rgba(20, 22, 34, 0.65);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --shadow: 0 16px 64px rgba(0, 0, 0, 0.7);
+    --radius: 18px;
+    --font-main: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: 'SF Mono', 'Fira Code', ui-monospace, Menlo, Consolas, monospace;
+    --font-nixie: 'Cursed Timer ULiL', var(--font-mono);
+    --motion: 1;
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --motion: 0; } }
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    background-color: var(--bg-main); color: var(--fg-main);
+    font-family: var(--font-main);
+    margin: 0;
+    height: 100vh;
+    overflow: hidden; /* Prevent body scrollbar in iframe */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .screen-flash { animation: screen-flash-anim 0.4s ease-out; animation-play-state: calc(var(--motion) * 1) ? running : paused; }
+  @keyframes screen-flash-anim {
+    0%, 100% { filter: brightness(1); } 30% { filter: brightness(3) contrast(2); }
+  }
+
+  /* :::::: 2. 动态背景层 :::::: */
+  .background-layers { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  #codeRainCanvas { position: absolute; inset: 0; width: 100%; height: 100%; background-color: #06080e; }
+  .bg-rays {
+    position: absolute; inset: 0; opacity: 1;
+    background:
+      repeating-linear-gradient(115deg, rgba(0, 246, 255, 0.08) 0 1px, transparent 1px 18px),
+      repeating-linear-gradient(295deg, rgba(255, 42, 171, 0.07) 0 1px, transparent 1px 24px);
+    animation: bg-rays-anim 80s linear infinite;
+    animation-play-state: calc(var(--motion) * 1) ? running : paused;
+  }
+  @keyframes bg-rays-anim { to { background-position: 2000px -1500px, -1500px 1200px; } }
+  #bgGlitchLayer {
+    position: absolute; inset: 0;
+    background: var(--bg-main);
+    opacity: 0;
+    animation-play-state: calc(var(--motion) * 1) ? running : paused;
+  }
+  #bgGlitchLayer.active { animation: glitch-anim 0.4s steps(2, end) forwards; }
+  @keyframes glitch-anim {
+    0% { opacity: 1; transform: translateX(0); clip-path: inset(50% 0 50% 0); }
+    20% { clip-path: inset(10% 0 85% 0); }
+    40% { transform: translateX(-10px); clip-path: inset(90% 0 2% 0); }
+    60% { transform: translateX(10px); clip-path: inset(40% 0 45% 0); }
+    80% { transform: translateX(-5px); clip-path: inset(55% 0 25% 0); }
+    100% { opacity: 0; clip-path: inset(0 0 0 0); }
+  }
+  
+  /* :::::: 3. 主体布局与卡片 :::::: */
+  .container {
+    position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 32px;
+    justify-content: center; align-items: flex-start; width: 100%;
+    padding: 0 clamp(24px, 5vw, 60px);
+  }
+  .card { background-color: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(16px) saturate(1.2); padding: clamp(24px, 4vmin, 32px); flex-grow: 1; }
+  .visual-card { flex-basis: 400px; max-width: 500px; }
+  .content-card { flex-basis: 500px; max-width: 700px; }
+  .visual-frame { position: relative; padding: 1px; border-radius: var(--radius); cursor: zoom-in; background: conic-gradient(from var(--angle, 0deg), var(--cyan), var(--magenta), var(--lime), var(--cyan)); animation: border-spin 6s linear infinite; animation-play-state: calc(var(--motion) * 1) ? running : paused; }
+  @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+  @keyframes border-spin { to { --angle: 360deg; } }
+  .poster-wrap { background: var(--bg-main); border-radius: inherit; padding: 16px; }
+  .poster { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 8px; }
+
+  /* :::::: 4. 内容与特效 :::::: */
+  .content-card { display: flex; flex-direction: column; gap: 22px; text-align: center; }
+  .amadeus-logo {
+    display: block; width: 100%;
+    max-width: 260px; /* Logo size reduced */
+    margin: 0 auto 10px;
+    filter: drop-shadow(0 0 10px var(--orange));
+  }
+  .status-panel { text-align: left; font-family: var(--font-mono); font-size: 0.9rem; color: var(--fg-muted); border: 1px solid var(--glass-border); border-radius: 8px; padding: 16px; background: rgba(0,0,0,0.15); }
+  .status-line { display: flex; flex-wrap: wrap; }
+  .status-line > span:first-child { color: var(--fg-main); min-width: 190px; }
+  .status-line .status-ok { color: var(--lime); font-weight: 700; }
+  .status-line .status-err { color: #ff5555; font-weight: 700; }
+  .log-container { margin-top: 8px; border-top: 1px dashed var(--glass-border); padding-top: 8px; max-height: 110px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--cyan) transparent; }
+  .log-container::-webkit-scrollbar { width: 4px; }
+  .log-container::-webkit-scrollbar-track { background: transparent; }
+  .log-container::-webkit-scrollbar-thumb { background-color: var(--cyan); border-radius: 20px; box-shadow: 0 0 5px var(--cyan); }
+  .log-entry { color: var(--fg-muted); }
+  .log-entry .timestamp { color: var(--blue-log); }
+  .log-entry .cursor { display: inline-block; width: 0.6em; height: 1.1em; margin-left: 2px; background: var(--lime); box-shadow: 0 0 8px var(--lime); animation: cursor-blink 1s steps(2, start) infinite; animation-play-state: calc(var(--motion) * 1) ? running : paused; }
+  @keyframes cursor-blink { to { visibility: hidden; } }
+
+  .action-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+  .action-btn { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700; flex-grow: 1; padding: 10px; border: 1px solid var(--glass-border); border-radius: 6px; background-color: rgba(255,255,255,0.05); color: var(--fg-main); cursor: pointer; text-align: center; transition: all 0.2s ease; text-shadow: 0 0 5px rgba(255,255,255,0.5); }
+  .action-btn:hover { background-color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 15px var(--cyan); color: #000; }
+  .action-btn.active { background-color: var(--magenta); border-color: var(--magenta); box-shadow: 0 0 15px var(--magenta); color: #fff; }
+  .action-btn:active { transform: scale(0.98); }
+  
+  .divergence-meter { padding: 24px 16px; text-align: center; cursor: pointer; user-select: none; }
+  .divergence-meter > * { pointer-events: none; }
+  .meter-label { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; color: var(--fg-muted); margin-bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .lock-status { font-weight: 700; font-size: 0.7rem; }
+  .lock-status.locked { color: var(--lime); }
+  .lock-status.unstable { color: var(--orange); }
+  .meter-value { font-family: var(--font-nixie); font-weight: 700; font-size: clamp(3rem, 7vw, 4rem); line-height: 1; transition: text-shadow 0.3s ease, color 0.3s ease; }
+  .nixie-char { color: #ffc994; text-shadow: 0 0 2px #fff, 0 0 8px var(--orange), 0 0 15px var(--orange), 0 0 30px #d43c00;}
+  .meter-value.locked .nixie-char { color: #e1ffc3; text-shadow: 0 0 2px #fff, 0 0 8px var(--lime), 0 0 20px var(--lime); }
+  .meter-scale { width: 100%; max-width: 350px; height: 15px; margin: 20px auto 10px; background: repeating-linear-gradient(90deg, var(--fg-muted) 0, var(--fg-muted) 1px, transparent 1px, transparent 10%); position: relative; }
+  .meter-pointer { position: absolute; top: -5px; left: var(--pointer-pos, 50%); width: 3px; height: 25px; background: var(--cyan); box-shadow: 0 0 5px var(--cyan), 0 0 10px var(--cyan); transform: translateX(-50%); transition: left 0.15s ease-out; }
+  .meter-scale-labels { display: flex; justify-content: space-between; max-width: 350px; margin: 0 auto; font-family: var(--font-mono); font-size: 0.7rem; color: var(--fg-muted); }
+
+  .footer-terminal { font-family: var(--font-mono); font-size: 0.85rem; text-align: center; letter-spacing: 2px; color: var(--lime); text-shadow: 0 0 5px var(--lime); }
+  
+  .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(10, 10, 15, 0.8); backdrop-filter: blur(8px); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+  .lightbox.is-open { opacity: 1; pointer-events: auto; }
+  .lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 12px; }
+  .lightbox-close { position: absolute; top: 20px; right: 20px; color: #fff; font-size: 2rem; cursor: pointer; }
+</style>
+</head>
+<body>
+  
+  <div class="background-layers">
+    <canvas id="codeRainCanvas"></canvas>
+    <div class="bg-rays"></div>
+    <div id="bgGlitchLayer"></div>
+  </div>
+
+  <main class="container" id="mainContainer">
+    <section class="card visual-card">
+      <div class="visual-frame" id="visualFrame">
+        <div class="poster-wrap">
+          <img class="poster" src="https://media.loli.garden/static/127364050_p0.png" alt="Amadeus 拟人化形象">
+        </div>
+      </div>
+    </section>
+
+    <section class="card content-card">
+      <img src="https://media.loli.garden/static/Amadeuslogo.png" alt="Amadeus Logo" class="amadeus-logo">
+
+      <div class="status-panel">
+        <div class="status-line"><span>> AI Personality Core</span><span class="status-ok">&nbsp;KURISU MAKISE</span></div>
+        <div class="status-line"><span>> Memory Partition</span><span class="status-ok">&nbsp;7/25/2010_ver1.03</span></div>
+        <div class="status-line"><span>> SERN Echelon Link</span><span class="status-err">&nbsp;ACCESS DENIED</span></div>
+        <div class="status-line"><span>> Future Gadget Lab Sync</span><span class="status-ok">&nbsp;ACTIVE</span></div>
+        <div class="status-line"><span>> Q-Entanglement</span><span class="status-ok">&nbsp;STABLE</span></div>
+        <div class="status-line"><span>> Observer</span><span class="status-ok">&nbsp;[AMADEUS]</span></div>
+        <div class="log-container" id="logContainer"></div>
+      </div>
+
+      <div class="action-panel">
+        <button class="action-btn" id="dmailBtn">SEND D-MAIL</button>
+        <button class="action-btn" id="ibeamBtn">ACTIVATE IBEAM</button>
+        <button class="action-btn" id="recalBtn">RE-CALIBRATE</button>
+      </div>
+
+      <div class="divergence-meter" id="divergenceMeter">
+        <div class="meter-label"><span>World Line Divergence</span><span class="lock-status" id="lockStatus"></span></div>
+        <div class="meter-value" id="meterValue"></div>
+        <div class="meter-scale"><div class="meter-pointer" id="meterPointer"></div></div>
+        <div class="meter-scale-labels"><span>1.030000</span><span>1.045000</span><span>1.060000</span></div>
+      </div>
+
+      <footer class="footer-terminal">— El Psy Kongroo —</footer>
+    </section>
+  </main>
+  
+  <div class="lightbox" id="lightbox"><span class="lightbox-close" id="lightboxClose">&times;</span><img id="lightboxImage" src="" alt="Amadeus 拟人化形象 - 放大"></div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const IS_MOTION_OK = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+
+  // --- 1. 代码雨背景特效 ---
+  const canvas = document.getElementById('codeRainCanvas');
+  const ctx = canvas.getContext('2d');
+  const setupCanvas = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+  window.addEventListener('resize', setupCanvas);
+  setupCanvas();
+  
+  if (IS_MOTION_OK) {
+    const alphabet = 'アァカサタナハマヤャラワABCDEFGHIJKLMNOPQRSTUVWXYZ01234567891.0485960.409420';
+    const fontSize = 16;
+    const columns = Math.floor(canvas.width / fontSize);
+    const rainDrops = Array(columns).fill(1);
+
+    const drawCodeRain = () => {
+      ctx.fillStyle = 'rgba(6, 8, 14, 0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'hsl(25, 100%, 60%)';
+      ctx.font = `${fontSize}px monospace`;
+      for (let i = 0; i < rainDrops.length; i++) {
+        const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+        ctx.fillText(text, i * fontSize, rainDrops[i] * fontSize);
+        if (rainDrops[i] * fontSize > canvas.height && Math.random() > 0.975) rainDrops[i] = 0;
+        rainDrops[i]++;
+      }
+    };
+    setInterval(drawCodeRain, 33);
+  }
+
+  // --- 2. 随机背景闪烁 ---
+  const bgGlitchLayer = document.getElementById('bgGlitchLayer');
+  const triggerBgGlitch = () => {
+    if (!IS_MOTION_OK) return;
+    bgGlitchLayer.classList.add('active');
+    setTimeout(() => bgGlitchLayer.classList.remove('active'), 400);
+    setTimeout(triggerBgGlitch, Math.random() * 8000 + 4000);
+  };
+  triggerBgGlitch();
+  
+  // --- 3. 灯箱功能 ---
+  const visualFrame = document.getElementById('visualFrame'), lightbox = document.getElementById('lightbox'), lightboxImage = document.getElementById('lightboxImage'), lightboxClose = document.getElementById('lightboxClose'), poster = document.querySelector('.poster');
+  const openLightbox = () => { lightboxImage.src = poster.src; lightbox.classList.add('is-open'); };
+  const closeLightbox = () => lightbox.classList.remove('is-open');
+  visualFrame.addEventListener('click', openLightbox);
+  lightboxClose.addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', e => e.target === lightbox && closeLightbox());
+
+  // --- 4. 世界线仪表盘 ---
+  const meter = document.getElementById('divergenceMeter'), meterValueEl = document.getElementById('meterValue'), lockStatusEl = document.getElementById('lockStatus'), meterPointer = document.getElementById('meterPointer');
+  let targetValue, currentValue, locked;
+  if (meter) {
+    const BASE_VALUE = 1.048596, SCALE_MIN = 1.03, SCALE_MAX = 1.06;
+    targetValue = BASE_VALUE; currentValue = BASE_VALUE; locked = false;
+
+    const updateDisplay = (value) => {
+      meterValueEl.innerHTML = value.toFixed(6).split('').map(c => `<span class="nixie-char">${c}</span>`).join('');
+      const percent = Math.max(0, Math.min(100, ((value - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100));
+      if(IS_MOTION_OK) meterPointer.style.left = `${percent}%`;
+    };
+
+    const animate = () => {
+      if (!locked && IS_MOTION_OK) {
+        currentValue += (targetValue - currentValue) * 0.28;
+        updateDisplay(currentValue);
+      }
+      requestAnimationFrame(animate);
+    };
+
+    const randomizeTarget = () => { if (!locked) targetValue = BASE_VALUE + (Math.random() - 0.5) * 0.0016; };
+    const setLockState = (isLocked) => {
+      locked = isLocked;
+      meterValueEl.classList.toggle('locked', locked);
+      lockStatusEl.textContent = locked ? '[LOCKED]' : '[UNSTABLE]';
+      lockStatusEl.className = `lock-status ${locked ? 'locked' : 'unstable'}`;
+      if (!locked) randomizeTarget();
+    };
+    meter.addEventListener('click', () => setLockState(!locked));
+    updateDisplay(BASE_VALUE); setLockState(false);
+    if(IS_MOTION_OK) { setInterval(randomizeTarget, 1000 + Math.random() * 2000); animate(); }
+  }
+
+  // --- 5. 交互按钮与动态日志 ---
+  const [dmailBtn, ibeamBtn, recalBtn] = [document.getElementById('dmailBtn'), document.getElementById('ibeamBtn'), document.getElementById('recalBtn')];
+  const logContainer = document.getElementById('logContainer'), mainContainer = document.getElementById('mainContainer');
+  let isIbeamActive = false;
+
+  const getTimestamp = () => {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    return `<span class="timestamp">[${h}:${m}:${s}]</span>`;
+  };
+
+  const typeMessage = (message) => {
+    const existingCursor = logContainer.querySelector('.cursor');
+    if (existingCursor) existingCursor.remove();
+
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    logContainer.prepend(entry);
+    const timestamp = getTimestamp();
+    
+    if (IS_MOTION_OK) {
+        let charIndex = 0;
+        const type = () => {
+            const currentText = message.substring(0, charIndex + 1);
+            entry.innerHTML = `${timestamp} > ${currentText}<span class="cursor"></span>`;
+            if (charIndex < message.length -1) {
+                charIndex++;
+                setTimeout(type, 20);
+            }
+        };
+        type();
+    } else { entry.innerHTML = `${timestamp} > ${message}`; }
+    while (logContainer.children.length > 5) logContainer.removeChild(logContainer.lastChild);
+  };
+
+  const periodicLogMessages = [
+    "Monitoring temporal anomalies...",
+    "System nominal. All parameters stable.",
+    "Checking Reading Steiner field...",
+    "No significant divergence detected."
+  ];
+
+  if (IS_MOTION_OK) {
+      setInterval(() => {
+          typeMessage(periodicLogMessages[Math.floor(Math.random() * periodicLogMessages.length)]);
+      }, 20000 + Math.random() * 10000);
+  }
+
+  dmailBtn.addEventListener('click', () => {
+    mainContainer.classList.add('screen-flash');
+    setTimeout(() => mainContainer.classList.remove('screen-flash'), 400);
+    typeMessage('Attempting to send D-Mail...');
+    setTimeout(() => typeMessage('Establishing connection to past vector...'), 700);
+    setTimeout(() => {
+      targetValue = currentValue + (Math.random() > 0.5 ? 0.015 : -0.015);
+      typeMessage('D-Mail SENT. World Line fluctuation detected!');
+    }, 1500);
+  });
+  ibeamBtn.addEventListener('click', () => {
+    isIbeamActive = !isIbeamActive;
+    ibeamBtn.classList.toggle('active', isIbeamActive);
+    ibeamBtn.textContent = isIbeamActive ? 'DEACTIVATE IBEAM' : 'ACTIVATE IBEAM';
+    typeMessage(`IBEAM sequence ${isIbeamActive ? 'activated.' : 'deactivated by user.'}`);
+    if(isIbeamActive) setTimeout(() => typeMessage('Decrypting SERN Echelon data... FAILED.'), 1200);
+  });
+  recalBtn.addEventListener('click', () => {
+    typeMessage('Re-calibrating Divergence Meter...');
+    targetValue = 1.048596;
+    setTimeout(() => {
+        setLockState(true);
+        typeMessage('Calibration complete. Locked on Steins;Gate worldline.');
+    }, 1000);
+  });
+  
+  typeMessage("Amadeus System Initialized. All modules nominal.");
+});
+</script>
+
+</body>
+</html>
