@@ -34,7 +34,7 @@
     font-family: var(--font-main);
     margin: 0;
     height: 100vh;
-    overflow: hidden; /* Prevent body scrollbar in iframe */
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -79,19 +79,21 @@
     padding: 0 clamp(24px, 5vw, 60px);
   }
   .card { background-color: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(16px) saturate(1.2); padding: clamp(24px, 4vmin, 32px); flex-grow: 1; }
-  .visual-card { flex-basis: 400px; max-width: 500px; }
+  .visual-card { flex-basis: 400px; max-width: 500px; perspective: 900px; } /* 加：3D 视距 */
   .content-card { flex-basis: 500px; max-width: 700px; }
   .visual-frame { position: relative; padding: 1px; border-radius: var(--radius); cursor: zoom-in; background: conic-gradient(from var(--angle, 0deg), var(--cyan), var(--magenta), var(--lime), var(--cyan)); animation: border-spin 6s linear infinite; animation-play-state: calc(var(--motion) * 1) ? running : paused; }
   @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
   @keyframes border-spin { to { --angle: 360deg; } }
-  .poster-wrap { background: var(--bg-main); border-radius: inherit; padding: 16px; }
-  .poster { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 8px; }
+  .poster-wrap { background: var(--bg-main); border-radius: inherit; padding: 16px; will-change: transform; transform-style: preserve-3d; transition: transform 200ms ease; } /* 小改：3D/过渡 */
+  .poster { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 8px; will-change: transform, filter; transition: transform 200ms ease, filter 300ms ease; } /* 小改 */
+  /* 悬停艺术变形（液化）+ 轻缩放 */
+  .visual-frame:hover .poster { filter: url(#amadeus-warp); transform: scale(1.02); }
 
   /* :::::: 4. 内容与特效 :::::: */
   .content-card { display: flex; flex-direction: column; gap: 22px; text-align: center; }
   .amadeus-logo {
     display: block; width: 100%;
-    max-width: 260px; /* Logo size reduced */
+    max-width: 260px;
     margin: 0 auto 10px;
     filter: drop-shadow(0 0 10px var(--orange));
   }
@@ -106,7 +108,7 @@
   .log-container::-webkit-scrollbar-thumb { background-color: var(--cyan); border-radius: 20px; box-shadow: 0 0 5px var(--cyan); }
   .log-entry { color: var(--fg-muted); }
   .log-entry .timestamp { color: var(--blue-log); }
-  .log-entry .cursor { display: inline-block; width: 0.6em; height: 1.1em; margin-left: 2px; background: var(--lime); box-shadow: 0 0 8px var(--lime); animation: cursor-blink 1s steps(2, start) infinite; animation-play-state: calc(var(--motion) * 1) ? running : paused; }
+  .log-entry .cursor { display: inline-block; width: 0.6em; height: 1.1em; margin-left: 2px; background: var(--lime); box-shadow: 0 0 8px var(--lime); animation: cursor-blink 1s steps(2, start) infinite; animation-play-state: calc(var(--motion) * 1) ? running : paused; vertical-align: -0.15em; }
   @keyframes cursor-blink { to { visibility: hidden; } }
 
   .action-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
@@ -185,6 +187,17 @@
   
   <div class="lightbox" id="lightbox"><span class="lightbox-close" id="lightboxClose">&times;</span><img id="lightboxImage" src="" alt="Amadeus 拟人化形象 - 放大"></div>
 
+  <!-- 悬停液化滤镜（SVG 内联） -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <filter id="amadeus-warp">
+      <feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="2" seed="2">
+        <animate attributeName="baseFrequency" dur="2.5s" values="0.005;0.009;0.005" repeatCount="indefinite" />
+        <animate attributeName="seed" dur="2.5s" values="2;99;2" repeatCount="indefinite" />
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" scale="14" />
+    </filter>
+  </svg>
+
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const IS_MOTION_OK = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
@@ -228,15 +241,33 @@ document.addEventListener('DOMContentLoaded', () => {
   triggerBgGlitch();
   
   // --- 3. 灯箱功能 ---
-  const visualFrame = document.getElementById('visualFrame'), lightbox = document.getElementById('lightbox'), lightboxImage = document.getElementById('lightboxImage'), lightboxClose = document.getElementById('lightboxClose'), poster = document.querySelector('.poster');
+  const visualFrame = document.getElementById('visualFrame'),
+        lightbox = document.getElementById('lightbox'),
+        lightboxImage = document.getElementById('lightboxImage'),
+        lightboxClose = document.getElementById('lightboxClose'),
+        poster = document.querySelector('.poster');
   const openLightbox = () => { lightboxImage.src = poster.src; lightbox.classList.add('is-open'); };
   const closeLightbox = () => lightbox.classList.remove('is-open');
   visualFrame.addEventListener('click', openLightbox);
   lightboxClose.addEventListener('click', closeLightbox);
   lightbox.addEventListener('click', e => e.target === lightbox && closeLightbox());
 
+  // --- 3.x 视觉卡片 3D 跟随（轻微） ---
+  const posterWrap = document.querySelector('.poster-wrap');
+  visualFrame.addEventListener('mousemove', (e) => {
+    const r = visualFrame.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    const ROT = 8; // 最大旋转角
+    posterWrap.style.transform = `rotateX(${-py * ROT}deg) rotateY(${px * ROT}deg)`;
+  });
+  visualFrame.addEventListener('mouseleave', () => { posterWrap.style.transform = ''; });
+
   // --- 4. 世界线仪表盘 ---
-  const meter = document.getElementById('divergenceMeter'), meterValueEl = document.getElementById('meterValue'), lockStatusEl = document.getElementById('lockStatus'), meterPointer = document.getElementById('meterPointer');
+  const meter = document.getElementById('divergenceMeter'),
+        meterValueEl = document.getElementById('meterValue'),
+        lockStatusEl = document.getElementById('lockStatus'),
+        meterPointer = document.getElementById('meterPointer');
   let targetValue, currentValue, locked;
   if (meter) {
     const BASE_VALUE = 1.048596, SCALE_MIN = 1.03, SCALE_MAX = 1.06;
@@ -269,10 +300,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if(IS_MOTION_OK) { setInterval(randomizeTarget, 1000 + Math.random() * 2000); animate(); }
   }
 
-  // --- 5. 交互按钮与动态日志 ---
-  const [dmailBtn, ibeamBtn, recalBtn] = [document.getElementById('dmailBtn'), document.getElementById('ibeamBtn'), document.getElementById('recalBtn')];
-  const logContainer = document.getElementById('logContainer'), mainContainer = document.getElementById('mainContainer');
+  // --- 5. 交互按钮与动态日志（修复：唯一光标） ---
+  const [dmailBtn, ibeamBtn, recalBtn] = [
+    document.getElementById('dmailBtn'),
+    document.getElementById('ibeamBtn'),
+    document.getElementById('recalBtn')
+  ];
+  const logContainer = document.getElementById('logContainer'),
+        mainContainer = document.getElementById('mainContainer');
   let isIbeamActive = false;
+
+  // 复用的唯一光标元素
+  const cursorEl = document.createElement('span');
+  cursorEl.className = 'cursor';
 
   const getTimestamp = () => {
     const now = new Date();
@@ -283,27 +323,39 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const typeMessage = (message) => {
-    const existingCursor = logContainer.querySelector('.cursor');
-    if (existingCursor) existingCursor.remove();
-
+    // 刷新一行：时间戳 + "> " + 正文 span
     const entry = document.createElement('div');
     entry.className = 'log-entry';
+    entry.innerHTML = `${getTimestamp()} &gt; `;
+    const msgSpan = document.createElement('span');
+    entry.appendChild(msgSpan);
+
+    // 插到最上面，并把唯一光标移动到这里
     logContainer.prepend(entry);
-    const timestamp = getTimestamp();
-    
+    entry.appendChild(cursorEl);
+
     if (IS_MOTION_OK) {
-        let charIndex = 0;
-        const type = () => {
-            const currentText = message.substring(0, charIndex + 1);
-            entry.innerHTML = `${timestamp} > ${currentText}<span class="cursor"></span>`;
-            if (charIndex < message.length -1) {
-                charIndex++;
-                setTimeout(type, 20);
-            }
-        };
-        type();
-    } else { entry.innerHTML = `${timestamp} > ${message}`; }
-    while (logContainer.children.length > 5) logContainer.removeChild(logContainer.lastChild);
+      let i = 0;
+      const tick = () => {
+        msgSpan.textContent = message.slice(0, i + 1);
+        if (i < message.length - 1) {
+          i++;
+          setTimeout(tick, 20);
+        }
+      };
+      tick();
+    } else {
+      msgSpan.textContent = message;
+    }
+
+    // 保持最多 5 行
+    while (logContainer.children.length > 5) {
+      const last = logContainer.lastElementChild;
+      if (cursorEl.parentElement === last) {
+        logContainer.firstElementChild?.appendChild(cursorEl);
+      }
+      logContainer.removeChild(last);
+    }
   };
 
   const periodicLogMessages = [
@@ -314,9 +366,9 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   if (IS_MOTION_OK) {
-      setInterval(() => {
-          typeMessage(periodicLogMessages[Math.floor(Math.random() * periodicLogMessages.length)]);
-      }, 20000 + Math.random() * 10000);
+    setInterval(() => {
+      typeMessage(periodicLogMessages[Math.floor(Math.random() * periodicLogMessages.length)]);
+    }, 20000 + Math.random() * 10000);
   }
 
   dmailBtn.addEventListener('click', () => {
@@ -340,8 +392,10 @@ document.addEventListener('DOMContentLoaded', () => {
     typeMessage('Re-calibrating Divergence Meter...');
     targetValue = 1.048596;
     setTimeout(() => {
-        setLockState(true);
-        typeMessage('Calibration complete. Locked on Steins;Gate worldline.');
+      // setLockState 来自上面的仪表盘闭包
+      const evt = new Event('click'); // 复用点击切换为 LOCKED
+      document.getElementById('divergenceMeter').dispatchEvent(evt);
+      typeMessage('Calibration complete. Locked on Steins;Gate worldline.');
     }, 1000);
   });
   
