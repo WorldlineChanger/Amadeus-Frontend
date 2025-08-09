@@ -87,7 +87,10 @@
   .poster-wrap { background: var(--bg-main); border-radius: inherit; padding: 16px; will-change: transform; transform-style: preserve-3d; transition: transform 200ms ease; } /* 小改：3D/过渡 */
   .poster { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 8px; will-change: transform, filter; transition: transform 200ms ease, filter 300ms ease; } /* 小改 */
   /* 悬停艺术变形（液化）+ 轻缩放 */
-  .visual-frame:hover .poster { filter: url(#amadeus-warp); transform: scale(1.02); }
+  .visual-frame:hover .poster { transform: scale(1.02); }
+  .visual-frame .poster.is-warp { filter: url(#amadeus-warp); }
+
+  /*.visual-frame:hover .poster { filter: url(#amadeus-warp); transform: scale(1.02); }*/
 
   /* :::::: 4. 内容与特效 :::::: */
   .content-card { display: flex; flex-direction: column; gap: 22px; text-align: center; }
@@ -262,6 +265,28 @@ document.addEventListener('DOMContentLoaded', () => {
     posterWrap.style.transform = `rotateX(${-py * ROT}deg) rotateY(${px * ROT}deg)`;
   });
   visualFrame.addEventListener('mouseleave', () => { posterWrap.style.transform = ''; });
+  // --- 悬停液化延迟（300ms） ---
+  const WARP_DELAY = 300;
+  let warpTimer;
+
+  visualFrame.addEventListener('mouseenter', () => {
+    clearTimeout(warpTimer);
+    // 停留 300ms 后
+    warpTimer = setTimeout(() => poster.classList.add('is-warp'), WARP_DELAY);
+  });
+
+  visualFrame.addEventListener('mousemove', () => {
+    // 移动即取消液化并重新计时
+    clearTimeout(warpTimer);
+    poster.classList.remove('is-warp');
+    warpTimer = setTimeout(() => poster.classList.add('is-warp'), WARP_DELAY);
+  });
+
+  visualFrame.addEventListener('mouseleave', () => {
+    clearTimeout(warpTimer);
+    poster.classList.remove('is-warp');
+  });
+
 
   // --- 4. 世界线仪表盘 ---
   const meter = document.getElementById('divergenceMeter'),
@@ -300,7 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(IS_MOTION_OK) { setInterval(randomizeTarget, 1000 + Math.random() * 2000); animate(); }
   }
 
-  // --- 5. 交互按钮与动态日志（修复：唯一光标） ---
+  // --- 5. 交互按钮与动态日志 ---
   const [dmailBtn, ibeamBtn, recalBtn] = [
     document.getElementById('dmailBtn'),
     document.getElementById('ibeamBtn'),
@@ -310,7 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
         mainContainer = document.getElementById('mainContainer');
   let isIbeamActive = false;
 
-  // 复用的唯一光标元素
+  // 复用光标元素
   const cursorEl = document.createElement('span');
   cursorEl.className = 'cursor';
 
